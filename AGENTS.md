@@ -3,10 +3,18 @@
 本文件只放最短的强制规则；完整背景与证据见 `docs/ai-handoff/`。
 
 ## 启动与验证
-- 安装：`pnpm install`（或 `npm install`）。`postinstall` 会执行 `electron-rebuild -f -w better-sqlite3`。
-- 开发：`pnpm dev`（= `electron-vite dev`）。改了 `src/main/**`、`src/preload/**`、`schema.js`、迁移后**必须完整重启**（`Ctrl+C` → `pnpm dev`）。
-- 构建：`pnpm build`。原生模块重建：`pnpm rebuild`。
-- 仓库**不是 git 仓库**（无 `.git`）；无自动化测试、无 lint 配置，验证靠手动跑 App。
+- 安装：`npm install`。原生模块 `better-sqlite3` 由根目录 `.npmrc`（`runtime=electron` + `target=33.4.11`）在安装时**直接下载 Electron 预编译二进制**；**不要把 `postinstall: electron-rebuild -f` 加回来**——`-f` 会强制源码编译，在 Windows 上因 VS 版本不匹配必然失败。
+- 开发：`npm run dev`（= `electron-vite dev`）。改了 `src/main/**`、`src/preload/**`、`schema.js`、迁移后**必须完整重启**（`Ctrl+C` → `npm run dev`）。
+- 构建：`npm run build`（产物到 `out/`）。打包：`npm run build:mac` / `build:win` / `build:all`。
+- 仓库已托管：`github.com/sirzxbig-a11y/xinglink`（分支 `main`）。改代码后按下方「发版」执行，打包由 GitHub Actions 完成，**本机不需要（也打不出）Windows 包**。
+
+## 发版（每次改完代码都要做，并主动提醒用户）
+- **改完代码 → 主动提醒用户发版**，不要改完就结束会话；否则用户拿不到新安装包。
+- 一键发版：`npm run release`（= `npm version patch` + `git push` + 推 tag）。
+- 版本号以 `package.json` 的 `version` 为准，产物名为 `xinglink-<version>-<arch>.exe|dmg`。**不要只打 tag 不改 version**（会出现 tag 是 v0.1.2、包名却是 0.1.0）。
+- CI：`.github/workflows/build.yml`，tag `v*` 触发；产物在 Actions → 对应 run → Artifacts（`xinglink-mac` / `xinglink-win`），保留 30 天。
+- 改 Electron 版本时，**同步改 `.npmrc` 的 `target=`**，否则下载到的预编译包 ABI 不匹配，运行时会报 `NODE_MODULE_VERSION` 错误。
+- `.github/workflows/**` 属于 GitHub 限制路径：现有 PAT 没有 `workflow` 权限，**改工作流只能让用户在网页上编辑**。
 
 ## 必读顺序
 1. `docs/ai-handoff/HANDOFF.md`

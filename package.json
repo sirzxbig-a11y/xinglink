@@ -1,6 +1,6 @@
 {
   "name": "brand-influencer-manager",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "客户品牌与达人合作明细管理及数据分析桌面应用（Electron + Vue3 + better-sqlite3）",
   "main": "./out/main/index.js",
   "author": "",
@@ -15,7 +15,9 @@
     "build:mac:arm": "electron-vite build && electron-builder --mac --arm64",
     "build:mac:intel": "electron-vite build && electron-builder --mac --x64",
     "build:win": "electron-vite build && electron-builder --win",
-    "build:all": "electron-vite build && electron-builder --mac --win"
+    "build:all": "electron-vite build && electron-builder --mac --win",
+    "release": "npm version patch -m \"release: %s\" && git push && git push origin --tags",
+    "release:minor": "npm version minor -m \"release: %s\" && git push && git push origin --tags"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0"
