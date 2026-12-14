@@ -1,0 +1,15 @@
+# pnpm 配置（pnpm 11+ 的设置在 pnpm-workspace.yaml 中，.npmrc 仅保留 registry/auth 类设置）
+
+# 使用扁平化的 node_modules（等同 npm 的 hoist 行为），
+# 避免 pnpm 软链接给 Electron / 原生模块（better-sqlite3）带来的 ABI 解析问题。
+nodeLinker: hoisted
+
+# @electron/rebuild 依赖的 @electron/node-gyp 通过 git 仓库解析，
+# 默认会拦截这类“异质子依赖”，需显式放行。
+blockExoticSubdeps: false
+
+# 需要执行安装脚本（下载/编译原生产物）的依赖白名单
+allowBuilds:
+  electron: true
+  better-sqlite3: true
+  esbuild: true

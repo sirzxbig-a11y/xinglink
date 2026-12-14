@@ -1,0 +1,75 @@
+{
+  "name": "brand-influencer-manager",
+  "version": "0.1.0",
+  "description": "客户品牌与达人合作明细管理及数据分析桌面应用（Electron + Vue3 + better-sqlite3）",
+  "main": "./out/main/index.js",
+  "author": "",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "postinstall": "electron-rebuild -f -w better-sqlite3",
+    "build:mac": "electron-vite build && electron-builder --mac",
+    "build:mac:arm": "electron-vite build && electron-builder --mac --arm64",
+    "build:mac:intel": "electron-vite build && electron-builder --mac --x64",
+    "build:win": "electron-vite build && electron-builder --win",
+    "build:all": "electron-vite build && electron-builder --mac --win"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.6.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "echarts": "^6.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^2.3.0",
+    "element-plus": "^2.14.7",
+    "vite": "^5.4.11",
+    "vue": "^3.5.13"
+  },
+  "build": {
+    "appId": "com.mycompany.brand-influencer-manager",
+    "productName": "星 Link",
+    "artifactName": "xinglink-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**"
+    ],
+    "npmRebuild": true,
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.business",
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "dmg": {
+      "title": "星 Link ${version}"
+    }
+  }
+}
