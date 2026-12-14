@@ -10,7 +10,6 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "rebuild": "electron-rebuild -w better-sqlite3",
-    "postinstall": "electron-rebuild -w better-sqlite3",
     "prepare": "electron-vite build",
     "build:mac": "electron-vite build && electron-builder --mac",
     "build:mac:arm": "electron-vite build && electron-builder --mac --arm64",
@@ -48,7 +47,7 @@
     "asarUnpack": [
       "**/node_modules/better-sqlite3/**"
     ],
-    "npmRebuild": true,
+    "npmRebuild": false,
     "mac": {
       "target": [
         "dmg",
