@@ -1,6 +1,6 @@
 {
   "name": "brand-influencer-manager",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "客户品牌与达人合作明细管理及数据分析桌面应用（Electron + Vue3 + better-sqlite3）",
   "main": "./out/main/index.js",
   "author": "",
