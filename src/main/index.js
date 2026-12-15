@@ -1,4 +1,4 @@
-import { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell } from 'electron'
+import { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell, screen } from 'electron'
 import { join } from 'node:path'
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { initDatabase, countRows, listTables } from './db/index.js'
@@ -166,9 +166,21 @@ function createBrowserView(win) {
 }
 
 function createWindow() {
+  // Windows 上 125% / 150% 缩放很常见，1400×900 可能超出可用工作区，窗口会被系统压缩
+  // （内容被挤成一团）。这里只在 Windows 上按主屏工作区收一下，macOS 保持原样。
+  let width = 1400
+  let height = 900
+  if (process.platform === 'win32') {
+    const { workAreaSize } = screen.getPrimaryDisplay()
+    width = Math.min(1400, Math.max(1024, workAreaSize.width - 60))
+    height = Math.min(900, Math.max(680, workAreaSize.height - 60))
+  }
+
   const win = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width,
+    height,
+    minWidth: 1024,
+    minHeight: 640,
     show: false,
     autoHideMenuBar: true,
     title: '星 Link',

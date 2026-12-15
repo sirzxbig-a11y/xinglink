@@ -2193,3 +2193,63 @@ select:focus {
     width: 200px;
   }
 }
+
+
+/* ============================================================
+   Windows 适配
+   ------------------------------------------------------------
+   Windows 的中文默认回退到「微软雅黑」，字形和行盒都比 macOS 的
+   苹方大一圈：同样的 14px 字号、38px 输入框，在 Windows 上会显得
+   很挤。这里换用微软雅黑的 UI 变体（字形略小、更耐看），并把
+   主要文字收一档，观感尽量向 macOS 靠。
+   ============================================================ */
+[data-platform='win'] body {
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI',
+    'Microsoft YaHei', sans-serif;
+  letter-spacing: 0;
+}
+
+/* 14px → 13px：导航、按钮、输入框、下拉、弹窗文本 */
+[data-platform='win'] .nav-item,
+[data-platform='win'] .btn,
+[data-platform='win'] input,
+[data-platform='win'] select,
+[data-platform='win'] .el-input__inner,
+[data-platform='win'] .el-select__wrapper,
+[data-platform='win'] .el-select__placeholder,
+[data-platform='win'] .el-select-dropdown__item,
+[data-platform='win'] .modal textarea,
+[data-platform='win'] .addr-text,
+[data-platform='win'] .addr-placeholder,
+[data-platform='win'] .tabs-search,
+[data-platform='win'] .toast,
+[data-platform='win'] .icon-btn,
+[data-platform='win'] .ring-meta,
+[data-platform='win'] .refresh-icon,
+[data-platform='win'] .link-icon {
+  font-size: 13px;
+}
+
+/* 13px → 12px：页头副标题、筛选栏、列表表头、面板标题、表格等 */
+[data-platform='win'] .page-sub,
+[data-platform='win'] .filter-toggle,
+[data-platform='win'] .status-tab,
+[data-platform='win'] .list-head,
+[data-platform='win'] .panel-title,
+[data-platform='win'] .result,
+[data-platform='win'] .modal-msg,
+[data-platform='win'] .addr-item,
+[data-platform='win'] .btn-export,
+[data-platform='win'] .btn-open-table,
+[data-platform='win'] .bim-table,
+[data-platform='win'] .chip-x,
+[data-platform='win'] .search-bar .search-actions .btn,
+[data-platform='win'] .drow-right select,
+[data-platform='win'] .drow-right .btn-danger {
+  font-size: 12px;
+}
+
+/* 微软雅黑行盒更高，给导航项多留一点上下空间 */
+[data-platform='win'] .nav-item {
+  padding: 10px 14px;
+}

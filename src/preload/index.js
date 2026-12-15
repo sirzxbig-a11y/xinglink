@@ -3,6 +3,9 @@ import { contextBridge, ipcRenderer } from 'electron'
 // 通过 contextBridge 暴露受控 API 给渲染进程：
 // 渲染进程没有直接访问 Node / Electron 的能力，只能调用这里白名单化的方法。
 const api = {
+  // 运行平台（'darwin' / 'win32' / 'linux'）—— 供渲染层做分平台样式微调
+  platform: process.platform,
+
   // 数据库自检
   getDbStatus: () => ipcRenderer.invoke('db:status'),
 
