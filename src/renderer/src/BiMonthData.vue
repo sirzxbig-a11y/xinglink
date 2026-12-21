@@ -140,27 +140,41 @@ async function copyReport() {
 }
 
 // 复制客户明细：scope='last' 只复制上周，scope='this' 只复制本周
+/** 排序跟上方表格一致：先按品牌在表里的行序，再按子单号倒序 */
+function sortByBrandOrder(rows) {
+  const brandOrder = new Map()
+  ;(week.value.clients || []).forEach((c, i) => brandOrder.set(c.brand, i))
+  return rows.slice().sort((a, b) => {
+    const ka = String(a.brand_name || '(空)')
+    const kb = String(b.brand_name || '(空)')
+    const ia = brandOrder.has(ka) ? brandOrder.get(ka) : 9999
+    const ib = brandOrder.has(kb) ? brandOrder.get(kb) : 9999
+    if (ia !== ib) return ia - ib
+    return String(b.order_id || '').localeCompare(String(a.order_id || ''))
+  })
+}
+
 async function copyClients(scope = 'last') {
   const label = scope === 'this' ? '本周' : '上周'
-  // 只取该周确实有单的品牌
-  const rows = (week.value.clients || []).filter((c) =>
-    scope === 'this' ? (c.thisOrders || 0) > 0 : (c.lastOrders || 0) > 0
-  )
+  // 按「每条子单」输出：同品牌有多条子单时，金额会拆成多行（表格仍按品牌合并展示）
+  const rows = (scope === 'this' ? week.value.thisDetails : week.value.lastDetails) || []
   if (!rows.length) {
     pushToast('warn', `${label}暂无客户数据`)
     return
   }
+
+  const sorted = sortByBrandOrder(rows)
   const num = (v) => {
     const n = Number(v) || 0
     return Number.isInteger(n) ? String(n) : n.toFixed(2)
   }
-  const text = rows
-    .map((c) => `${c.brand}\t${num(scope === 'this' ? c.thisAmount : c.lastAmount)}`)
+  const text = sorted
+    .map((r) => `${String(r.brand_name || '').trim()}\t${num(r.signed_amount)}`)
     .join('\n')
 
   try {
     await writeClipboard(text)
-    pushToast('success', `✅ ${label}客户明细已复制`)
+    pushToast('success', `✅ ${label}客户明细已复制（${sorted.length} 条）`)
   } catch (e) {
     pushToast('error', '复制失败：' + (e?.message || e))
   }
@@ -179,18 +193,7 @@ async function copySubtasks(scope = 'last') {
     return
   }
 
-  // 排序跟上方表格一致：先按品牌在表里的行序，再按子单号倒序
-  const brandOrder = new Map()
-  ;(week.value.clients || []).forEach((c, i) => brandOrder.set(c.brand, i))
-
-  const sorted = valid.slice().sort((a, b) => {
-    const ka = String(a.brand_name || '(空)')
-    const kb = String(b.brand_name || '(空)')
-    const ia = brandOrder.has(ka) ? brandOrder.get(ka) : 9999
-    const ib = brandOrder.has(kb) ? brandOrder.get(kb) : 9999
-    if (ia !== ib) return ia - ib
-    return String(b.order_id).localeCompare(String(a.order_id))
-  })
+  const sorted = sortByBrandOrder(valid)
 
   const text = sorted
     .map((r) => `${String(r.brand_name || '').trim()}\t${String(r.order_id).trim()}`)
