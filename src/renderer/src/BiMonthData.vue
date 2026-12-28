@@ -176,8 +176,18 @@ async function copyClients(scope = 'last') {
     const n = Number(v) || 0
     return Number.isInteger(n) ? String(n) : n.toFixed(2)
   }
+  // 表格行格式：平台 | 品牌 | 合作形式(留空) | 金额 | 25% | 子单号
   const text = sorted
-    .map((r) => `${String(r.brand_name || '').trim()}\t${num(r.signed_amount)}`)
+    .map((r) =>
+      [
+        '小红书',
+        String(r.brand_name || '').trim(),
+        '',
+        num(r.signed_amount),
+        '25%',
+        String(r.order_id || '').trim(),
+      ].join('\t')
+    )
     .join('\n')
 
   try {
