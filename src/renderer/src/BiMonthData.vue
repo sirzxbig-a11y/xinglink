@@ -368,16 +368,16 @@ onMounted(load)
       <h3 class="bim-title">特定金额</h3>
       <div class="metric-grid three">
         <div class="metric">
-          <span class="metric-name">非年框金额（仅增值服务费）</span>
-          <span class="metric-value">{{ fmtMoney(amounts.nonFrame) }}</span>
+          <span class="metric-name">仅增值服务费</span>
+          <span class="metric-value">{{ fmtMoney(amounts.valueAdd) }}</span>
         </div>
         <div class="metric">
-          <span class="metric-name">线下金额</span>
+          <span class="metric-name">年框金额</span>
+          <span class="metric-value">{{ fmtMoney(amounts.frame) }}</span>
+        </div>
+        <div class="metric">
+          <span class="metric-name">线下佣金</span>
           <span class="metric-value">{{ fmtMoney(amounts.offline) }}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-name">非年框非线下佣金金额</span>
-          <span class="metric-value">{{ fmtMoney(amounts.nonFrameNonOffline) }}</span>
         </div>
       </div>
     </section>
