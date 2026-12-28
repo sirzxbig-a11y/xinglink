@@ -210,6 +210,12 @@ export function getBiMonthData() {
         `SELECT
            COALESCE(SUM(CASE WHEN (cooperation_type IS NULL OR cooperation_type <> '框架合作')
              THEN signed_amount ELSE 0 END), 0) AS nonFrame,
+           -- 战报口径：仅增值服务费 = 单坑合作 + 小专场合作
+           COALESCE(SUM(CASE WHEN cooperation_type IN ('单坑合作', '小专场合作')
+             THEN signed_amount ELSE 0 END), 0) AS valueAdd,
+           -- 战报口径：年框金额 = 框架合作
+           COALESCE(SUM(CASE WHEN cooperation_type = '框架合作'
+             THEN signed_amount ELSE 0 END), 0) AS frame,
            COALESCE(SUM(CASE WHEN cooperation_type = '线下佣金'
              THEN signed_amount ELSE 0 END), 0) AS offline,
            COALESCE(SUM(CASE WHEN (cooperation_type IS NULL OR cooperation_type NOT IN ('框架合作', '线下佣金'))
@@ -287,6 +293,9 @@ export function getBiMonthData() {
       nonFrame: typeRow.nonFrame || 0,
       offline: typeRow.offline || 0,
       nonFrameNonOffline: typeRow.nonFrameNonOffline || 0,
+      // 战报专用口径
+      valueAdd: typeRow.valueAdd || 0,
+      frame: typeRow.frame || 0,
     },
   }
 }

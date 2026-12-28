@@ -35,7 +35,14 @@ const week = computed(
 )
 const bloggers = computed(() => data.value?.bloggers || [])
 const amounts = computed(
-  () => data.value?.amounts || { nonFrame: 0, offline: 0, nonFrameNonOffline: 0 }
+  () =>
+    data.value?.amounts || {
+      nonFrame: 0,
+      offline: 0,
+      nonFrameNonOffline: 0,
+      valueAdd: 0,
+      frame: 0,
+    }
 )
 
 function fmtMoney(v) {
@@ -105,7 +112,8 @@ function buildReport() {
     `上周签约商家数：${wk.total?.companies ?? 0}家`,
     `签约目标完成度：${bm.percent ?? 0}%`,
     `截至目前签约金额：${wan(bm.currentAmount)}`,
-    `非年框金额（仅增值服务费）：${wan(am.nonFrame)}`,
+    `仅增值服务费：${wan(am.valueAdd)}`,
+    `年框金额：${wan(am.frame)}`,
     `线下佣金：${wan(am.offline)}`,
     `【绒耳朵】已签约金额：${at(0)}`,
     `【尹建国】已签约金额：${at(1)}`,
