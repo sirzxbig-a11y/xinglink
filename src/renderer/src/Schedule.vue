@@ -196,12 +196,12 @@ async function syncFeishu(silent = false) {
     await load()
   } catch (e) {
     const msg = String(e?.message || e)
-    if (silent) {
-      console.warn('[schedule] 自动同步飞书排期失败：', msg)
-    } else if (msg.includes('请先填写')) {
+    console.warn('[schedule] 同步飞书排期失败：', msg)
+    if (msg.includes('请先填写')) {
       pushToast('warn', '请先前往【控制台】配置飞书参数')
     } else {
-      pushToast('error', '同步失败：' + msg)
+      // 自动同步失败同样弹提示（4 秒后自动消失）
+      pushToast('error', (silent ? '日历同步失败：' : '同步失败：') + msg)
     }
   } finally {
     syncing.value = false
