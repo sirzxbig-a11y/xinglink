@@ -171,7 +171,8 @@ async function openFeishuForm() {
 }
 
 // 同步飞书排期（与【控制台】里的逻辑一致：拉取 → 全量覆盖本地）
-async function syncFeishu() {
+// silent = true：进入排期页时的自动同步，不弹成功/失败提示，只在控制台记录
+async function syncFeishu(silent = false) {
   if (syncing.value) return
 
   // 先检查配置，没配就友好提示
@@ -182,18 +183,20 @@ async function syncFeishu() {
     /* ignore */
   }
   if (!cfg || !cfg.appId || !cfg.appSecret || !cfg.appToken || !cfg.tableId) {
-    pushToast('warn', '请先前往【控制台】配置飞书参数')
+    if (!silent) pushToast('warn', '请先前往【控制台】配置飞书参数')
     return
   }
 
   syncing.value = true
   try {
     await window.api.syncFeishuSchedule()
-    pushToast('success', '✅ 同步成功，已覆盖本地排期')
+    if (!silent) pushToast('success', '✅ 同步成功，已覆盖本地排期')
     await load()
   } catch (e) {
     const msg = String(e?.message || e)
-    if (msg.includes('请先填写')) {
+    if (silent) {
+      console.warn('[schedule] 自动同步飞书排期失败：', msg)
+    } else if (msg.includes('请先填写')) {
       pushToast('warn', '请先前往【控制台】配置飞书参数')
     } else {
       pushToast('error', '同步失败：' + msg)
@@ -293,7 +296,11 @@ watch(
   () => store.scheduleVersion,
   () => load()
 )
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // 方案 A：每次进入排期页自动拉一次飞书（静默同步，失败不打扰）
+  syncFeishu(true)
+})
 </script>
 
 <template>
@@ -322,7 +329,7 @@ onMounted(load)
           <button class="btn btn-ghost" @click="changeMonth(-1)">← 上一月</button>
           <span class="month-label">{{ monthLabel }}</span>
           <button class="btn btn-ghost" @click="changeMonth(1)">下一月 →</button>
-          <button class="btn btn-ghost btn-sync-sched" :disabled="syncing" @click="syncFeishu">
+          <button class="btn btn-ghost btn-sync-sched" :disabled="syncing" @click="syncFeishu()">
             <span v-if="syncing" class="spinner"></span>
             <span v-else class="refresh-icon">⟳</span>
             {{ syncing ? '同步中…' : '同步飞书排期' }}
