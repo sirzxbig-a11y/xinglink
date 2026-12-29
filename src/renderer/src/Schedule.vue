@@ -190,7 +190,9 @@ async function syncFeishu(silent = false) {
   syncing.value = true
   try {
     await window.api.syncFeishuSchedule()
-    if (!silent) pushToast('success', '✅ 同步成功，已覆盖本地排期')
+    // 自动同步成功也给个轻提示（4 秒后自动消失）
+    if (silent) pushToast('info', '此日历为最新版日历')
+    else pushToast('success', '✅ 同步成功，已覆盖本地排期')
     await load()
   } catch (e) {
     const msg = String(e?.message || e)
