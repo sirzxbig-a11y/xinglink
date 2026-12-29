@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS details (
   category           TEXT,                 -- 品类（冗余存储，导出/列表直接展示）
   remark             TEXT,                 -- 跟进备注（可空，前端失焦自动保存）
   work_status        TEXT,                 -- 爱推广任务状态（待归档 / 待审核 等）
+  is_manual          INTEGER NOT NULL DEFAULT 0, -- 手动改过=1（抓取不再覆盖该行，以星 Link 为准）
   payback_amount     REAL DEFAULT 0,       -- 回款金额
   is_payback_conflict INTEGER DEFAULT 0,   -- 回款金额冲突标记（1=需人工确认）
   scraped_payback_amount REAL,             -- 抓取到但未确认的回款金额
@@ -182,4 +183,4 @@ CREATE INDEX IF NOT EXISTS idx_schedules_date
 `
 
 /** 数据库结构版本号（后续迁移通过递增 user_version 实现） */
-export const SCHEMA_VERSION = 16
+export const SCHEMA_VERSION = 17

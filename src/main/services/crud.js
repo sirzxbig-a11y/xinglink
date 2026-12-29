@@ -209,6 +209,22 @@ export async function updateDetail(id, data) {
   ]
   const patch = {}
   for (const k of fields) if (data[k] !== undefined) patch[k] = data[k]
+
+  // 手动改了「抓取字段」→ 标记 is_manual=1：后续抓取不再覆盖这一行（以星 Link 为准）
+  // 只改备注(remark)不算，避免写跟进备注就把整行保护起来
+  const SCRAPED_FIELDS = [
+    'brand_name', 'company_name', 'influencer_name', 'detail_status',
+    'category', 'cooperation_type', 'signed_amount', 'order_id',
+    'cooperation_time', 'payback_amount', 'work_status',
+  ]
+  const changedByHand = SCRAPED_FIELDS.some((k) => {
+    if (!(k in patch)) return false
+    const a = patch[k] == null ? '' : String(patch[k])
+    const b = before[k] == null ? '' : String(before[k])
+    return a !== b
+  })
+  if (changedByHand) patch.is_manual = 1
+
   updateRow('details', id, patch)
 
   const after = getRow('details', id)
@@ -278,6 +294,12 @@ export async function insertScrapedDetails(rows) {
   for (const r of rows) {
     const dup = getDetailByKey(r.brand_name, r.company_name, r.influencer_name, r.order_id)
     const intent = findIntentDetail(r.brand_name, r.influencer_name)
+
+    // ★ 手动改过的记录：以星 Link 为准，抓取不覆盖（不改任何字段）
+    if (dup && dup.is_manual) {
+      skipped++
+      continue
+    }
 
     // 1) 已有完全重复行 + 存在意向记录 → 合并：把重复行并进意向记录，再删掉重复行
     if (dup && intent && dup.id !== intent.id) {

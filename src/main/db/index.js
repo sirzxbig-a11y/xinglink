@@ -36,6 +36,7 @@ export function initDatabase(dbPath) {
   ensureColumn('details', 'scraped_payback_amount', 'REAL')
   ensureColumn('tab_links', 'logo', 'TEXT') // 快捷标签支持自定义 logo
   ensureColumn('details', 'work_status', 'TEXT') // 爱推广任务状态（待归档 / 待审核）
+  ensureColumn('details', 'is_manual', 'INTEGER NOT NULL DEFAULT 0') // 手动改过 → 抓取不覆盖
 
   // 版本 5 迁移：修复历史抓取数据的状态。
   //   此前抓取明细因缺省值误存为「暂无意向」，实为「已合作」；一并联动客户整体状态。
@@ -145,6 +146,11 @@ export function initDatabase(dbPath) {
       UPDATE details SET cooperation_type = '线下佣金' WHERE cooperation_type = '线下补佣';
       UPDATE details SET cooperation_type = '框架合作' WHERE cooperation_type LIKE '%年框服务费%';
     `)
+  }
+
+  // 版本 17 迁移：明细表补 is_manual 列（由上面的 ensureColumn 完成）
+  if (prevVersion < 17) {
+    // no-op
   }
 
   // 版本 16 迁移：明细表补 work_status 列（由上面的 ensureColumn 完成）
