@@ -95,6 +95,136 @@ function parseDetailRows(detail) {
   ]
 }
 
+/** 年框「按累计打款付清几个子任务」的纯计算（便于单测） */
+export function computePaidSubTasks(subs, payments) {
+  const pays = (payments || [])
+    .filter((x) => x && x.paid && x.date && Number(x.amount) > 0)
+    .slice()
+    .sort((a, b) =>
+      String(a.date).localeCompare(String(b.date)) ||
+      String(a.created || '').localeCompare(String(b.created || ''))
+    )
+  const out = []
+  let cum = 0
+  let k = 0
+  let need = 0
+  for (const p of pays) {
+    cum += Number(p.amount) || 0
+    while (k < subs.length && cum >= need + Number(subs[k].amount) - 0.01) {
+      need += Number(subs[k].amount) || 0
+      out.push({ ...subs[k], payDate: p.date })
+      k++
+    }
+  }
+  return out
+}
+
+/**
+ * 年框合作（框架合作）：按「已付款的打款累计付清几个子任务」录入。
+ *   - 只认「已付款」的打款记录；
+ *   - 打款按打款日期升序累计，累计金额 ≥ 已付清子任务金额之和 → 该子任务算付清；
+ *   - 已付清的子任务 → 一行：金额 = 该子任务金额，合作时间 = 付清它的那笔打款日期；
+ *   - 返回 null：不是年框，或没取到收款明细（调用方走原来的逻辑）；
+ *   - 返回 []：是年框但还没付清任何子任务（不录）。
+ */
+async function scrapeFrameworkPaymentRows(wc, detail, baseRows) {
+  const rawType = String(detail?.raw?.cooperationType || baseRows?.[0]?.cooperationType || '')
+  if (!/年框|框架合作/.test(rawType)) return null
+
+  // 1) 子任务列表（弹窗里每个 [id^="sub-task-"] 一个）：子任务编号 + 金额 + 所属博主
+  const subsRaw = await wc.executeJavaScript(`
+    ${PREAMBLE}
+    (function () {
+      const out = []
+      const nodes = document.querySelectorAll('[id^="sub-task-"]')
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i]
+        const block = el.closest('.kol-wrap-box') || el.closest('.kol-pub-wrap')
+        let name = ''
+        if (block) {
+          const n = block.querySelector('div.f14.mr10.text-overflow.hover-line.link')
+          name = n ? (n.innerText || '').trim() : ''
+        }
+        const m = (el.innerText || '').match(/[¥￥]\\s*([\\d,]+(?:\\.\\d+)?)/)
+        out.push({ id: el.id.replace('sub-task-', ''), name, amount: m ? m[1] : '' })
+      }
+      return out
+    })()
+  `)
+  if (!Array.isArray(subsRaw) || !subsRaw.length) return null
+  const subs = subsRaw
+    .map((s) => ({ id: s.id, name: s.name, amount: parseFloat(String(s.amount).replace(/,/g, '')) || 0 }))
+    .filter((s) => s.id && s.amount > 0)
+  if (!subs.length) return null
+
+  // 2) 点「查看订单」打开订单抽屉，读收款明细
+  const clicked = await wc.executeJavaScript(`
+    ${PREAMBLE}
+    (function () {
+      const els = document.querySelectorAll('span')
+      for (let i = 0; i < els.length; i++) {
+        const e = els[i]
+        if (e.children.length === 0 && (e.innerText || '').trim() === '查看订单') { e.click(); return true }
+      }
+      return false
+    })()
+  `)
+  if (!clicked) return null
+
+  let payTexts = []
+  const deadline = Date.now() + 8000
+  while (Date.now() < deadline) {
+    payTexts = await wc.executeJavaScript(`
+      ${PREAMBLE}
+      (function () {
+        const rows = document.querySelectorAll('.pay-list')
+        const out = []
+        for (let i = 0; i < rows.length; i++) out.push((rows[i].innerText || '').replace(/\\s+/g, ' ').trim())
+        return out
+      })()
+    `)
+    if (Array.isArray(payTexts) && payTexts.length) break
+    await sleep(300)
+  }
+
+  // 3) 关掉订单抽屉（Esc 关最上层抽屉）—— 任务弹窗留给外层 closeDetail 关
+  pressEsc(wc)
+  await sleep(800)
+
+  if (!Array.isArray(payTexts) || !payTexts.length) return null
+
+  // 4) 解析收款明细：打款日期（行内第一个日期）+ 收款金额 + 是否已付款
+  const pays = payTexts
+    .map((t) => {
+      const dm = String(t).match(/(20\d{2})\.(\d{1,2})\.(\d{1,2})/)
+      const am = String(t).match(/收款金额[：:]?\s*[¥￥]?\s*([\d,]+(?:\.\d+)?)/)
+      const cm = String(t).match(/于\s*(20\d{2})\.(\d{1,2})\.(\d{1,2})\s*创建/)
+      return {
+        date: dm ? `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}` : '',
+        created: cm ? `${cm[1]}-${cm[2].padStart(2, '0')}-${cm[3].padStart(2, '0')}` : '',
+        amount: am ? parseFloat(am[1].replace(/,/g, '')) : 0,
+        paid: String(t).includes('已付款'),
+      }
+    })
+    .filter((x) => x.date && x.amount > 0)
+
+  const paidSubs = computePaidSubTasks(subs, pays)
+  const base = baseRows?.[0] || {}
+  return paidSubs.map((s) => ({
+    brandName: base.brandName || '',
+    companyName: base.companyName || '',
+    category: base.category || '',
+    cooperationTime: s.payDate,
+    payback: s.amount,
+    workStatus: base.workStatus || '',
+    cooperationType: base.cooperationType || rawType,
+    influencerName: s.name || base.influencerName || '',
+    amount: s.amount,
+    orderId: s.id,
+    _frameworkPayment: true,
+  }))
+}
+
 // —— 卡片查找（iframe 兼容） ——
 
 /** 是否存在至少一张卡片 */
@@ -657,7 +787,19 @@ export async function scrapeCardsFromCurrentPage(wc, count, { onCard, onDebug, l
       onDebug?.(`第 ${i + 1} 张卡片：仅 1 个博主（已打印弹窗全文到终端）`)
     }
 
-    const detailRows = parseDetailRows(detail)
+    let detailRows = parseDetailRows(detail)
+
+    // 年框合作：按「已付款的打款累计付清几个子任务」录入
+    try {
+      const fwRows = await scrapeFrameworkPaymentRows(wc, detail, detailRows)
+      if (fwRows) {
+        detailRows = fwRows
+        onDebug?.(`第 ${i + 1} 张卡片：年框按打款录入，已付清 ${fwRows.length} 个子任务`)
+      }
+    } catch (e) {
+      onDebug?.(`第 ${i + 1} 张卡片：年框按打款录入失败（回退原逻辑）：${e?.message || e}`)
+    }
+
     if (!detailRows.some(isMeaningfulRow)) {
       onDebug?.(`第 ${i + 1} 张卡片：字段无效，跳过`)
       await closeDetail(wc)

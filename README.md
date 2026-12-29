@@ -144,6 +144,7 @@ brand-influencer-manager/
 
 - 明细列表排序：`cooperation_time DESC, order_id DESC, id DESC`（与爱推广列表顺序一致）；
 - 抓取入库的行 `detail_status` 一律为 `已合作`；
+- **年框合作（框架合作）按打款录入**：只认「已付款」的打款，按打款日期累计；付清几个子任务就录几行，合作时间 = 付清该子任务的那笔打款日期，签约金额 = 回款金额 = 该子任务金额（在「查看订单」的收款明细里取）；
 - 回款金额冲突规则：本地为 0 时才覆盖；两边都有且不同则标记 `is_payback_conflict=1`；
 - 抓取选择器 / 正则 / 等待时间**只改** `src/main/scraper/site.config.js`，不要写进 `extract.js`；
 - 注入的 JS 写在模板字符串里，正则要写**双反斜杠**（`\\d`、`\\s`）。

@@ -95,6 +95,8 @@ export function normalizeRow(raw) {
     cooperation_time: normalizeDate(raw.cooperationTime),
     work_status: (raw.workStatus || '').trim() || null,
     payback_amount: normalizeAmount(raw.payback) || 0,
+    // 年框按打款录入的行：带上标记，入库时按打款值覆盖已有行
+    ...(raw._frameworkPayment ? { _frameworkPayment: true } : {}),
   }
 }
 

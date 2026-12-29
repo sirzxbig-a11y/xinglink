@@ -299,7 +299,18 @@ export async function insertScrapedDetails(rows) {
       if (!dup.cooperation_time && r.cooperation_time) patch.cooperation_time = r.cooperation_time
       // 🔑 任务状态每次都按最新抓取覆盖（待审核 → 待归档 是流程状态，会变）
       if (r.work_status && r.work_status !== dup.work_status) patch.work_status = r.work_status
-      Object.assign(patch, buildPaybackPatch(r.payback_amount, dup.payback_amount, dup.is_payback_conflict))
+      if (r._frameworkPayment) {
+        // 年框：按「打款付清子任务」重算 → 金额 / 回款 / 合作时间 都按打款值覆盖
+        if (r.cooperation_time) patch.cooperation_time = r.cooperation_time
+        if (r.signed_amount != null) patch.signed_amount = r.signed_amount
+        if (r.payback_amount != null) {
+          patch.payback_amount = Number(r.payback_amount) || 0
+          patch.is_payback_conflict = 0
+          patch.scraped_payback_amount = null
+        }
+      } else {
+        Object.assign(patch, buildPaybackPatch(r.payback_amount, dup.payback_amount, dup.is_payback_conflict))
+      }
       if (Object.keys(patch).length) {
         updateRow('details', dup.id, patch)
         pushAsync('details', getRow('details', dup.id))
@@ -334,8 +345,9 @@ export async function insertScrapedDetails(rows) {
 
     // 4) 正常新增一条已合作记录
     // 新增：抓到的回款无条件落库（不做覆盖判断）
+    const { _frameworkPayment: _flag, ...cleanRow } = r
     const id = insertRow('details', {
-      ...r,
+      ...cleanRow,
       payback_amount: Number(r.payback_amount) || 0,
       is_payback_conflict: 0,
       detail_status: '已合作',
