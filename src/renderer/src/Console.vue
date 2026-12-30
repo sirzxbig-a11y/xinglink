@@ -1,9 +1,33 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { store, pushLog, pushToast, reloadData } from './store.js'
 
 const syncing = ref(false)
 const syncLogs = ref([])
+const logFilter = ref('')
+
+// 运行日志筛选（按关键词过滤 message / time）
+const filteredLogs = computed(() => {
+  const q = logFilter.value.trim().toLowerCase()
+  if (!q) return store.statusLog
+  return store.statusLog.filter(
+    (l) => String(l.message || '').toLowerCase().includes(q) || String(l.time || '').includes(q)
+  )
+})
+
+async function copyLogs() {
+  const lines = filteredLogs.value.map((l) => `${l.time} ${l.message}`).join('\n')
+  if (!lines) {
+    pushToast('warn', '没有可复制的日志')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(lines)
+    pushToast('success', `已复制 ${filteredLogs.value.length} 条日志`)
+  } catch (e) {
+    pushToast('error', '复制失败：' + (e?.message || e))
+  }
+}
 
 async function loadFeishuConfig() {
   try {
@@ -258,11 +282,16 @@ async function runScrape(mode) {
 
     <section class="panel glass grow">
       <h2 class="panel-title">运行日志</h2>
+      <div class="log-filter">
+        <input v-model="logFilter" type="text" placeholder="筛选日志（如：年框）" />
+        <span class="log-count">{{ filteredLogs.length }} / {{ store.statusLog.length }} 条</span>
+        <button class="btn btn-ghost" @click="copyLogs">复制日志</button>
+      </div>
       <ul class="log">
-        <li v-for="(l, i) in store.statusLog" :key="i" :class="l.type">
+        <li v-for="(l, i) in filteredLogs" :key="i" :class="l.type">
           <span class="t">{{ l.time }}</span>{{ l.message }}
         </li>
-        <li v-if="!store.statusLog.length" class="empty">暂无日志</li>
+        <li v-if="!filteredLogs.length" class="empty">{{ store.statusLog.length ? '没有匹配的日志' : '暂无日志' }}</li>
       </ul>
     </section>
   </div>
