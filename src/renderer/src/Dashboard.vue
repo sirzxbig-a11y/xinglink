@@ -220,19 +220,29 @@ async function openReinvest() {
 }
 
 async function exportReinvest() {
-  const rows = reinvestDrawer.value.rows || []
+  if (!(reinvestDrawer.value.rows || []).length) {
+    pushToast('warn', '没有可导出的复投客户明细')
+    return
+  }
+  // 下载按「博主」拆开：一个博主一行（不再把多个博主合并进一格）
+  let rows = []
+  try {
+    rows = (await window.api.getReinvestCustomersByInfluencer(timeType.value, timeValue.value)) || []
+  } catch (e) {
+    rows = []
+  }
   if (!rows.length) {
     pushToast('warn', '没有可导出的复投客户明细')
     return
   }
   const headers = [
-    '品牌名称', '客户公司', '合作博主', '首次合作时间', '上次合作时间',
+    '品牌名称', '客户公司', '博主', '首次合作时间', '上次合作时间',
     '本期开始', '本期结束', '本期单量', '本期签约金额'
   ]
   const lines = [headers.join(',')]
   for (const r of rows) {
     lines.push(
-      [r.brand, r.companies, r.influencers, r.firstTime, r.priorTime, r.rangeFirst, r.rangeLast, r.orderCount, r.totalAmount]
+      [r.brand, r.companies, r.influencer, r.firstTime, r.priorTime, r.rangeFirst, r.rangeLast, r.orderCount, r.totalAmount]
         .map(toCsvCell)
         .join(',')
     )
@@ -240,7 +250,7 @@ async function exportReinvest() {
   const content = '\uFEFF' + lines.join('\r\n')
   const range = data.value?.range ? `${data.value.range.start}_${data.value.range.end}` : '全部'
   const res = await window.api.exportSave({ defaultName: `复投客户明细-${range}.csv`, content })
-  if (res?.ok) pushToast('success', `已导出 ${rows.length} 条复投客户明细`)
+  if (res?.ok) pushToast('success', `已导出 ${rows.length} 条复投客户明细（按博主）`)
   else if (res?.reason !== 'canceled') pushToast('error', '导出失败：' + (res?.reason || '未知错误'))
 }
 

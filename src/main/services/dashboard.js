@@ -400,3 +400,75 @@ export function getReinvestCustomers(timeType, timeValue) {
   out.sort((a, b) => (b.totalAmount || 0) - (a.totalAmount || 0) || String(a.brand).localeCompare(String(b.brand)))
   return out
 }
+
+/**
+ * 复投客户明细 —— 按「博主」拆开（供下载用）：
+ *   与 getReinvestCustomers 同一个「复投品牌」口径，把每个复投品牌的本期合作按博主分组，
+ *   一行一个（品牌 × 博主），不再把多个博主合并在一格里。
+ */
+export function getReinvestCustomersByInfluencer(timeType, timeValue) {
+  const db = getDb()
+  const { start, end } = getTimeRange(timeType, timeValue)
+  const brandRows = getReinvestCustomers(timeType, timeValue)
+  if (!brandRows.length) return []
+  const brands = brandRows.map((r) => r.brand)
+
+  const marks = brands.map(() => '?').join(',')
+  const history = db
+    .prepare(
+      `SELECT brand_name, company_name, influencer_name, signed_amount, cooperation_time
+       FROM details
+       WHERE detail_status = '已合作' AND brand_name IN (${marks})
+       ORDER BY cooperation_time, id`
+    )
+    .all(...brands)
+
+  const bm = (t) => {
+    const s = String(t || '')
+    return Number(s.slice(0, 4)) * 6 + Math.floor((Number(s.slice(5, 7)) - 1) / 2)
+  }
+  const uniq = (arr) => [...new Set(arr.filter((x) => x && String(x).trim()))].join(' / ')
+
+  // 按 (品牌 → 博主) 分组
+  const map = new Map()
+  for (const r of history) {
+    if (!r.cooperation_time) continue
+    const key = `${r.brand_name}\u0000${r.influencer_name}`
+    let g = map.get(key)
+    if (!g) {
+      g = { brand: r.brand_name, influencer: r.influencer_name, hist: [], cur: [] }
+      map.set(key, g)
+    }
+    g.hist.push(r)
+    if (r.cooperation_time >= start && r.cooperation_time <= end) g.cur.push(r)
+  }
+
+  const out = []
+  for (const g of map.values()) {
+    if (!g.cur.length) continue
+    const hist = g.hist
+    const cur = g.cur
+    const firstBm = Math.min(...hist.map((r) => bm(r.cooperation_time)))
+    const reinvestRows = cur.filter((r) => bm(r.cooperation_time) > firstBm)
+    const firstReinvestTime = (reinvestRows[0] || cur[0]).cooperation_time
+    const prior = hist.filter((r) => r.cooperation_time < firstReinvestTime)
+    out.push({
+      brand: g.brand,
+      companies: uniq(cur.map((r) => r.company_name)),
+      influencer: g.influencer,
+      firstTime: hist[0].cooperation_time || '',
+      priorTime: prior.length ? prior[prior.length - 1].cooperation_time : '',
+      rangeFirst: cur[0].cooperation_time || '',
+      rangeLast: cur[cur.length - 1].cooperation_time || '',
+      orderCount: cur.length,
+      totalAmount: cur.reduce((sum, r) => sum + (Number(r.signed_amount) || 0), 0),
+    })
+  }
+  out.sort(
+    (a, b) =>
+      (b.totalAmount || 0) - (a.totalAmount || 0) ||
+      String(a.brand).localeCompare(String(b.brand)) ||
+      String(a.influencer).localeCompare(String(b.influencer))
+  )
+  return out
+}

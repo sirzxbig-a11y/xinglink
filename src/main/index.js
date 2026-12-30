@@ -7,7 +7,7 @@ import { SITE } from './scraper/site.config.js'
 import { getCredentials, saveCredentials } from './scraper/settings.js'
 import { getFeishuConfig, saveFeishuConfig, syncScheduleFromFeishu } from './sync/feishu.js'
 import * as crud from './services/crud.js'
-import { getDashboard, getDashboardDetails, getReinvestCustomers } from './services/dashboard.js'
+import { getDashboard, getDashboardDetails, getReinvestCustomers, getReinvestCustomersByInfluencer } from './services/dashboard.js'
 import { getBiMonthData, saveBiMonthTarget } from './services/bimonth.js'
 import {
   listInfluencersMaster,
@@ -430,6 +430,9 @@ function registerIpc() {
   )
   ipcMain.handle('dashboard:reinvest', (_e, { timeType, timeValue }) =>
     getReinvestCustomers(timeType, timeValue)
+  )
+  ipcMain.handle('dashboard:reinvestDetails', (_e, { timeType, timeValue }) =>
+    getReinvestCustomersByInfluencer(timeType, timeValue)
   )
 }
 

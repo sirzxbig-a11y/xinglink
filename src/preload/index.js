@@ -96,6 +96,8 @@ const api = {
   getDashboard: (timeType, timeValue) => ipcRenderer.invoke('dashboard:get', { timeType, timeValue }),
   getReinvestCustomers: (timeType, timeValue) =>
     ipcRenderer.invoke('dashboard:reinvest', { timeType, timeValue }),
+  getReinvestCustomersByInfluencer: (timeType, timeValue) =>
+    ipcRenderer.invoke('dashboard:reinvestDetails', { timeType, timeValue }),
   getDashboardDetails: (timeType, timeValue, dimension, value) =>
     ipcRenderer.invoke('dashboard:details', { timeType, timeValue, dimension, value }),
 
