@@ -105,7 +105,8 @@ export function pushToast(type, message) {
 
 function itemLabel(r) {
   const row = r.row || r
-  return `${row.brand_name || ''} / ${row.company_name || ''} / ${row.influencer_name || ''} · ${row.order_id || '无订单号'} · ${row.cooperation_time || ''}`
+  const type = row.cooperation_type ? `【${row.cooperation_type}】` : ''
+  return `${row.brand_name || ''} / ${row.company_name || ''} / ${row.influencer_name || ''} ${type}· ${row.order_id || '无订单号'} · ${row.cooperation_time || ''}`
 }
 
 /** 复投弹窗出现时隐藏浏览器；隐藏后按当前视图恢复浏览器可见性 */
