@@ -112,6 +112,11 @@ export function getTimeRange(timeType, timeValue) {
 
 const RANGE_WHERE = `d.detail_status = '已合作' AND d.cooperation_time >= ? AND d.cooperation_time <= ?`
 
+// 双月编号：年*6 + (月-1)/2（1-2 月 → 0，3-4 月 → 1 …）。
+// 「复投」按双月判定：同一双月内合作多次不算复投；某个更早的双月合作过、之后的双月又合作才算。
+const BIMONTH_EXPR = (alias) =>
+  `((CAST(substr(${alias}.cooperation_time, 1, 4) AS INTEGER) * 6) + ((CAST(substr(${alias}.cooperation_time, 6, 2) AS INTEGER) - 1) / 2))`
+
 // 品类取值优先级：明细表冗余的 category → 品牌表 category → 未分类
 // （details.category 是抓取时直接存下来的，brands 表可能没有对应行，所以必须优先用明细的）
 const CATEGORY_EXPR = `COALESCE(NULLIF(TRIM(d.category), ''), NULLIF(TRIM(b.category), ''), '未分类')`
@@ -131,7 +136,8 @@ export function getDashboard(timeType, timeValue) {
     )
     .get(start, end)
 
-  // 2. 复投客户数：范围内有合作，且范围之前也有合作历史的品牌（去重）
+  // 2. 复投客户数（按双月）：范围内有合作，且存在某条合作所在的双月晚于该品牌最早合作的双月
+  //    同一双月内合作多次不算；隔一个双月再合作才算
   const reinvest = db
     .prepare(
       `SELECT COUNT(DISTINCT d.brand_name) AS reinvestCount
@@ -139,10 +145,11 @@ export function getDashboard(timeType, timeValue) {
        WHERE ${RANGE_WHERE}
          AND EXISTS (
            SELECT 1 FROM details p
-           WHERE p.brand_name = d.brand_name AND p.detail_status = '已合作' AND p.cooperation_time < ?
+           WHERE p.brand_name = d.brand_name AND p.detail_status = '已合作'
+             AND ${BIMONTH_EXPR('p')} < ${BIMONTH_EXPR('d')}
          )`
     )
-    .get(start, end, start)
+    .get(start, end)
 
   // 3. 合作类型饼图（单量占比）
   const cooperationType = db
@@ -177,7 +184,7 @@ export function getDashboard(timeType, timeValue) {
     )
     .all(start, end)
 
-  // 6. 博主复投客户数（该博主合作的品牌中，之前也合作过的去重数）
+  // 6. 博主复投客户数（该博主 × 该品牌，存在更早双月的合作；同双月内不算）
   const bloggerReinvest = db
     .prepare(
       `SELECT d.influencer_name AS name, COUNT(DISTINCT d.brand_name) AS reinvestCount
@@ -186,11 +193,12 @@ export function getDashboard(timeType, timeValue) {
          AND EXISTS (
            SELECT 1 FROM details p
            WHERE p.brand_name = d.brand_name AND p.influencer_name = d.influencer_name
-             AND p.detail_status = '已合作' AND p.cooperation_time < ?
+             AND p.detail_status = '已合作'
+             AND ${BIMONTH_EXPR('p')} < ${BIMONTH_EXPR('d')}
          )
        GROUP BY d.influencer_name`
     )
-    .all(start, end, start)
+    .all(start, end)
 
   // 7. 博主 × 品类金额（用于判定“主要签约品类”）
   const bloggerCategory = db
@@ -314,4 +322,81 @@ export function getDashboardDetails(timeType, timeValue, { dimension, value }) {
 
   sql += ` ORDER BY d.cooperation_time DESC, d.id DESC`
   return db.prepare(sql).all(...params)
+}
+
+/**
+ * 复投客户明细（与仪表盘「复投客户数」同口径，按双月判定）：
+ *   - 所选范围内有「已合作」记录；
+ *   - 且存在某条范围内记录所在的双月，晚于该品牌「最早合作」所在的双月
+ *     （= 更早的双月合作过、之后的双月又合作了；同一双月内多次不算）。
+ * 返回按品牌聚合的一行：品牌 / 客户公司 / 合作博主 / 首次合作 / 上次合作 / 本期区间 / 本期单量 / 本期签约金额。
+ */
+export function getReinvestCustomers(timeType, timeValue) {
+  const db = getDb()
+  const { start, end } = getTimeRange(timeType, timeValue)
+
+  const inRange = db
+    .prepare(
+      `SELECT d.brand_name, d.company_name, d.influencer_name, d.signed_amount, d.cooperation_time
+       FROM details d
+       WHERE ${RANGE_WHERE}
+       ORDER BY d.cooperation_time, d.id`
+    )
+    .all(start, end)
+
+  const brands = [...new Set(inRange.map((r) => r.brand_name))].filter((b) => b && String(b).trim())
+  if (!brands.length) return []
+
+  const marks = brands.map(() => '?').join(',')
+  const history = db
+    .prepare(
+      `SELECT brand_name, company_name, influencer_name, signed_amount, cooperation_time
+       FROM details
+       WHERE detail_status = '已合作' AND brand_name IN (${marks})
+       ORDER BY cooperation_time, id`
+    )
+    .all(...brands)
+
+  const bm = (t) => {
+    const s = String(t || '')
+    return Number(s.slice(0, 4)) * 6 + Math.floor((Number(s.slice(5, 7)) - 1) / 2)
+  }
+  const histByBrand = new Map()
+  for (const r of history) {
+    if (!histByBrand.has(r.brand_name)) histByBrand.set(r.brand_name, [])
+    histByBrand.get(r.brand_name).push(r)
+  }
+  const rangeByBrand = new Map()
+  for (const r of inRange) {
+    if (!rangeByBrand.has(r.brand_name)) rangeByBrand.set(r.brand_name, [])
+    rangeByBrand.get(r.brand_name).push(r)
+  }
+  const uniq = (arr) => [...new Set(arr.filter((x) => x && String(x).trim()))].join(' / ')
+
+  const out = []
+  for (const brand of brands) {
+    const hist = histByBrand.get(brand) || []
+    const cur = rangeByBrand.get(brand) || []
+    if (!hist.length || !cur.length) continue
+    const firstBm = Math.min(...hist.map((r) => bm(r.cooperation_time)))
+    const reinvestRows = cur.filter((r) => bm(r.cooperation_time) > firstBm)
+    if (!reinvestRows.length) continue
+
+    const firstReinvestTime = reinvestRows[0].cooperation_time
+    const priorRows = hist.filter((r) => r.cooperation_time < firstReinvestTime)
+    out.push({
+      brand,
+      companies: uniq(hist.map((r) => r.company_name)),
+      influencers: uniq(cur.map((r) => r.influencer_name)),
+      firstTime: hist[0].cooperation_time || '',
+      priorTime: priorRows.length ? priorRows[priorRows.length - 1].cooperation_time : '',
+      rangeFirst: cur[0].cooperation_time || '',
+      rangeLast: cur[cur.length - 1].cooperation_time || '',
+      orderCount: cur.length,
+      totalAmount: cur.reduce((sum, r) => sum + (Number(r.signed_amount) || 0), 0),
+    })
+  }
+
+  out.sort((a, b) => (b.totalAmount || 0) - (a.totalAmount || 0) || String(a.brand).localeCompare(String(b.brand)))
+  return out
 }

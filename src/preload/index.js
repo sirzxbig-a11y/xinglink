@@ -94,6 +94,8 @@ const api = {
 
   // 数据分析仪表盘
   getDashboard: (timeType, timeValue) => ipcRenderer.invoke('dashboard:get', { timeType, timeValue }),
+  getReinvestCustomers: (timeType, timeValue) =>
+    ipcRenderer.invoke('dashboard:reinvest', { timeType, timeValue }),
   getDashboardDetails: (timeType, timeValue, dimension, value) =>
     ipcRenderer.invoke('dashboard:details', { timeType, timeValue, dimension, value }),
 

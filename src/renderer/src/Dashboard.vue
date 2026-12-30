@@ -16,6 +16,7 @@ const timeValue = ref(currentBiMonthValue())
 const data = ref(null)
 const loading = ref(false)
 const drawer = ref({ visible: false, title: '', rows: [], loading: false })
+const reinvestDrawer = ref({ visible: false, rows: [], loading: false })
 const activeTab = ref('blogger') // 'blogger' | 'company'
 
 // 第一级：时间维度
@@ -205,6 +206,43 @@ async function exportTab() {
   if (res?.ok) pushToast('success', `已导出 ${rows.length} 条${def.label}`)
   else if (res?.reason !== 'canceled') pushToast('error', '导出失败：' + (res?.reason || '未知错误'))
 }
+
+// ===== 复投客户明细（点击「复投客户数」卡片打开） =====
+async function openReinvest() {
+  reinvestDrawer.value = { visible: true, rows: [], loading: true }
+  try {
+    reinvestDrawer.value.rows = (await window.api.getReinvestCustomers(timeType.value, timeValue.value)) || []
+  } catch (e) {
+    reinvestDrawer.value.rows = []
+  } finally {
+    reinvestDrawer.value.loading = false
+  }
+}
+
+async function exportReinvest() {
+  const rows = reinvestDrawer.value.rows || []
+  if (!rows.length) {
+    pushToast('warn', '没有可导出的复投客户明细')
+    return
+  }
+  const headers = [
+    '品牌名称', '客户公司', '合作博主', '首次合作时间', '上次合作时间',
+    '本期开始', '本期结束', '本期单量', '本期签约金额'
+  ]
+  const lines = [headers.join(',')]
+  for (const r of rows) {
+    lines.push(
+      [r.brand, r.companies, r.influencers, r.firstTime, r.priorTime, r.rangeFirst, r.rangeLast, r.orderCount, r.totalAmount]
+        .map(toCsvCell)
+        .join(',')
+    )
+  }
+  const content = '\uFEFF' + lines.join('\r\n')
+  const range = data.value?.range ? `${data.value.range.start}_${data.value.range.end}` : '全部'
+  const res = await window.api.exportSave({ defaultName: `复投客户明细-${range}.csv`, content })
+  if (res?.ok) pushToast('success', `已导出 ${rows.length} 条复投客户明细`)
+  else if (res?.reason !== 'canceled') pushToast('error', '导出失败：' + (res?.reason || '未知错误'))
+}
 </script>
 
 <template>
@@ -227,7 +265,7 @@ async function exportTab() {
         <div class="metric-value">{{ data?.metrics?.brandCount ?? 0 }}</div>
         <div class="metric-sub">家</div>
       </div>
-      <div class="metric-card accent">
+      <div class="metric-card accent clickable" title="点击查看复投客户明细" @click="openReinvest">
         <div class="metric-label">复投客户数</div>
         <div class="metric-value">{{ data?.metrics?.reinvestCount ?? 0 }}</div>
         <div class="metric-sub">家</div>
@@ -375,6 +413,28 @@ async function exportTab() {
         </el-table-column>
       </el-table>
     </el-drawer>
+
+    <!-- 复投客户明细 -->
+    <el-drawer v-model="reinvestDrawer.visible" title="复投客户明细" size="72%">
+      <div class="reinvest-bar">
+        <span class="reinvest-tip">复投：之前某个双月合作过、本双月又合作（同一双月内多次不算）</span>
+        <button class="btn-export" @click="exportReinvest">下载明细</button>
+      </div>
+      <el-table :data="reinvestDrawer.rows" v-loading="reinvestDrawer.loading" border size="small" style="width: 100%">
+        <el-table-column prop="brand" label="品牌名称" min-width="140" />
+        <el-table-column prop="companies" label="客户公司" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="influencers" label="合作博主" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="firstTime" label="首次合作" width="105" />
+        <el-table-column prop="priorTime" label="上次合作" width="105" />
+        <el-table-column label="本期合作" min-width="190">
+          <template #default="{ row }">{{ row.rangeFirst }} ~ {{ row.rangeLast }}</template>
+        </el-table-column>
+        <el-table-column prop="orderCount" label="本期单量" width="90" align="right" />
+        <el-table-column label="本期签约金额" width="130" align="right">
+          <template #default="{ row }">{{ fmt(row.totalAmount) }}</template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
   </div>
 </template>
 
@@ -421,6 +481,24 @@ async function exportTab() {
   padding: 18px 20px;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
   position: relative;
+}
+.metric-card.clickable {
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+.metric-card.clickable:hover {
+  box-shadow: 0 4px 14px rgba(51, 112, 255, 0.18);
+}
+.reinvest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.reinvest-tip {
+  font-size: 12px;
+  color: #6b7280;
 }
 .metric-card.accent {
   /* 浅色飞书蓝强调：不再用大面积蓝紫渐变 */
