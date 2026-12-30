@@ -250,6 +250,15 @@ export async function deleteDetail(id) {
  * @param {Array} rows 已归一化的明细行
  * @returns {Promise<{inserted:number, skipped:number, reinvests:Array}>}
  */
+/** 去掉以 _ 开头的临时标记（如 _frameworkPayment）——它们不是 details 表的字段 */
+function stripMeta(row) {
+  const out = {}
+  for (const k of Object.keys(row || {})) {
+    if (!k.startsWith('_')) out[k] = row[k]
+  }
+  return out
+}
+
 export async function insertScrapedDetails(rows) {
   const reinvests = []
   let inserted = 0
@@ -357,6 +366,7 @@ export async function insertScrapedDetails(rows) {
     //    （同一弹窗里拆出的不同博主 = 不同达人 / 同一时间，绝不会互相判为复投）
     const existing = findReinvestExisting(r.brand_name, r.company_name, r.influencer_name)
     if (
+      !r._frameworkPayment && // 年框按打款录的行 = 同一框架合约的分期，不走「复投确认」，直接入库
       existing &&
       (existing.order_id ?? null) !== (r.order_id ?? null) &&
       daysBetween(existing.cooperation_time, r.cooperation_time) > 30
@@ -391,7 +401,7 @@ export async function confirmReinvestRows(reinvestRows) {
     const r = item.row || item
     if (!r.brand_name || !r.company_name || !r.influencer_name) continue
     if (getDetailByKey(r.brand_name, r.company_name, r.influencer_name, r.order_id)) continue
-    const id = insertRow('details', { ...r, detail_status: '已合作', is_new_cooperation: 1 })
+    const id = insertRow('details', { ...stripMeta(r), detail_status: '已合作', is_new_cooperation: 1 })
     const saved = getRow('details', id)
     if (saved.detail_status === '已合作') cascadeAndPush(r.brand_name, r.company_name)
     pushAsync('details', saved)

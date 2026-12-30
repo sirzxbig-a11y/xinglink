@@ -153,7 +153,8 @@ export async function onReinvestConfirm() {
       await window.api.createDetail(payload, { confirmedReinvest: true })
     } else {
       const rows = JSON.parse(JSON.stringify(store.reinvest.reinvestRows))
-      await window.api.confirmReinvest(rows)
+      const res = await window.api.confirmReinvest(rows)
+      if (res && res.ok === false) throw new Error(res.message || '复投入库失败')
     }
     pushLog('success', '复投记录已入库（is_new_cooperation = 1）')
   } catch (e) {
