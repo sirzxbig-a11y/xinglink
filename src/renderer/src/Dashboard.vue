@@ -243,6 +243,68 @@ async function exportReinvest() {
   if (res?.ok) pushToast('success', `已导出 ${rows.length} 条复投客户明细`)
   else if (res?.reason !== 'canceled') pushToast('error', '导出失败：' + (res?.reason || '未知错误'))
 }
+
+// ===== 抽屉汇总（去重 / 不去重） =====
+const drawerSummary = computed(() => {
+  const rows = drawer.value.rows || []
+  const uniq = (fn) => new Set(rows.map(fn).filter((x) => x && String(x).trim())).size
+  return {
+    count: rows.length,
+    amount: rows.reduce((s, r) => s + (Number(r.signed_amount) || 0), 0),
+    brands: uniq((r) => r.brand_name),
+    companies: uniq((r) => r.company_name),
+    influencers: uniq((r) => r.influencer_name),
+    orders: uniq((r) => r.order_id)
+  }
+})
+
+const reinvestSummary = computed(() => {
+  const rows = reinvestDrawer.value.rows || []
+  const splitUniq = (field) => {
+    const set = new Set()
+    for (const r of rows) {
+      String(r[field] || '')
+        .split(' / ')
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .forEach((x) => set.add(x))
+    }
+    return set.size
+  }
+  return {
+    brands: rows.length,
+    companies: splitUniq('companies'),
+    influencers: splitUniq('influencers'),
+    orders: rows.reduce((s, r) => s + (Number(r.orderCount) || 0), 0),
+    amount: rows.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0)
+  }
+})
+
+// ===== 导出当前下钻明细（CSV） =====
+async function exportDrawer() {
+  const rows = drawer.value.rows || []
+  if (!rows.length) {
+    pushToast('warn', '当前明细没有可导出的数据')
+    return
+  }
+  const headers = ['品牌', '客户公司', '博主', '合作类型', '签约金额', '订单号', '合作时间', '品类', '复投']
+  const lines = [headers.join(',')]
+  for (const r of rows) {
+    lines.push(
+      [
+        r.brand_name, r.company_name, r.influencer_name, r.cooperation_type, r.signed_amount,
+        r.order_id, r.cooperation_time, r.category, r.is_new_cooperation ? '复投' : ''
+      ]
+        .map(toCsvCell)
+        .join(',')
+    )
+  }
+  const content = '\uFEFF' + lines.join('\r\n')
+  const safe = String(drawer.value.title || '合作明细').replace(/[\\/:*?"<>|]/g, '_')
+  const res = await window.api.exportSave({ defaultName: `${safe}.csv`, content })
+  if (res?.ok) pushToast('success', `已导出 ${rows.length} 条明细`)
+  else if (res?.reason !== 'canceled') pushToast('error', '导出失败：' + (res?.reason || '未知错误'))
+}
 </script>
 
 <template>
@@ -394,6 +456,13 @@ async function exportReinvest() {
 
     <!-- 下钻抽屉 -->
     <el-drawer v-model="drawer.visible" :title="drawer.title" size="72%">
+      <div class="drawer-bar">
+        <div class="drawer-summary">
+          <span class="sum-group"><b>去重：</b>品牌 {{ drawerSummary.brands }} 家 · 客户公司 {{ drawerSummary.companies }} 家 · 博主 {{ drawerSummary.influencers }} 位 · 订单 {{ drawerSummary.orders }} 个</span>
+          <span class="sum-group"><b>不去重：</b>明细 {{ drawerSummary.count }} 条 · 签约金额 {{ fmt(drawerSummary.amount) }}</span>
+        </div>
+        <button class="btn-export" @click="exportDrawer">下载明细</button>
+      </div>
       <el-table :data="drawer.rows" v-loading="drawer.loading" border size="small" style="width: 100%">
         <el-table-column prop="brand_name" label="品牌" min-width="110" />
         <el-table-column prop="company_name" label="客户公司" min-width="130" />
@@ -419,6 +488,10 @@ async function exportReinvest() {
       <div class="reinvest-bar">
         <span class="reinvest-tip">复投：之前某个双月合作过、本双月又合作（同一双月内多次不算）</span>
         <button class="btn-export" @click="exportReinvest">下载明细</button>
+      </div>
+      <div class="drawer-summary reinvest-summary">
+        <span class="sum-group"><b>去重：</b>复投客户 {{ reinvestSummary.brands }} 家 · 客户公司 {{ reinvestSummary.companies }} 家 · 博主 {{ reinvestSummary.influencers }} 位</span>
+        <span class="sum-group"><b>不去重：</b>本期单量 {{ reinvestSummary.orders }} 单 · 本期签约金额 {{ fmt(reinvestSummary.amount) }}</span>
       </div>
       <el-table :data="reinvestDrawer.rows" v-loading="reinvestDrawer.loading" border size="small" style="width: 100%">
         <el-table-column prop="brand" label="品牌名称" min-width="140" />
@@ -488,6 +561,34 @@ async function exportReinvest() {
 }
 .metric-card.clickable:hover {
   box-shadow: 0 4px 14px rgba(51, 112, 255, 0.18);
+}
+.drawer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.drawer-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12.5px;
+  color: #374151;
+  background: #f6f8fc;
+  border: 1px solid #e6ecf7;
+  border-radius: 8px;
+  padding: 8px 12px;
+  flex: 1;
+  min-width: 280px;
+}
+.reinvest-summary {
+  margin-bottom: 10px;
+}
+.sum-group b {
+  color: #3370ff;
+  font-weight: 600;
 }
 .reinvest-bar {
   display: flex;
